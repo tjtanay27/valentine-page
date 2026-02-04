@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valentine Invite 💖</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin:0; padding:0; }
+
+body {
+  font-family: 'Poppins', sans-serif;
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #fbc2eb, #a6c1ee);
+  transition: background 1s ease;
+  overflow: hidden;
+  position: relative;
+}
+
+.container {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+  position: relative;
+  z-index: 4;
+}
+
+.section { transition: opacity 0.6s ease, transform 0.6s ease; }
+.hidden { opacity: 0; pointer-events: none; transform: scale(0.95); }
+
+h1 { margin: 1rem 0; }
+.emoji { font-size: 2.8rem; }
+
+button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.85rem 2.2rem;
+  font-size: 1rem;
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow: 0 10px 22px rgba(0,0,0,0.25);
+  transition: all 0.25s ease;
+}
+
+button:hover { transform: translateY(-3px); }
+
+.buttons { display: flex; justify-content: center; gap: 1rem; margin-top: 1.6rem; position: relative; }
+#yesBtn { background: #ff6fae; color: white; animation: pulse 2s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,111,174,0.5);} 70% { box-shadow: 0 0 0 18px rgba(255,111,174,0);} 100% { box-shadow: 0 0 0 0 rgba(255,111,174,0);} }
+
+#noBtn { background: #eee; position: relative; }
+.tooltip {
+  position: absolute;
+  bottom: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #333; color: white; font-size: 0.75rem;
+  padding: 4px 10px; border-radius: 10px; opacity:0; transition: opacity 0.3s ease; white-space: nowrap;
+}
+#noBtn.show-tip .tooltip { opacity:1; }
+
+/* Final message full-screen */
+#finalMessage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  background: rgba(255,255,255,0.95);
+  z-index: 4;
+  padding: 2rem;
+}
+#finalTitle { margin-bottom: 1rem; font-size: 1.6rem; }
+#finalText { white-space: pre-line; font-size: 1.1rem; line-height: 1.4; position: relative; }
+
+canvas { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+#heartsCanvas { z-index: 1; }
+#confettiCanvas { z-index: 2; }
+#sparkleCanvas { z-index: 3; }
+</style>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+<canvas id="heartsCanvas"></canvas>
+<canvas id="sparkleCanvas"></canvas>
+
+<div class="container">
+
+  <!-- 404 Screen -->
+  <div id="screen404" class="section">
+    <div class="emoji">🚧</div>
+    <h1>404</h1>
+    <p>Page Not Found<br>But love always finds a way 💕</p>
+    <button id="refreshBtn">Refresh</button>
+  </div>
+
+  <!-- Valentine Question -->
+  <div id="valentine" class="section hidden">
+    <div id="heartEmoji" class="emoji">💔</div>
+    <h1>Will you be my Valentine?</h1>
+
+    <div class="buttons">
+      <button id="yesBtn">YES</button>
+      <button id="noBtn">
+        NO
+        <div class="tooltip">This option seems broken 🤔</div>
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- FINAL MESSAGE -->
+<div id="finalMessage" class="hidden">
+  <h2 id="finalTitle">Best choice ever 💖</h2>
+  <p id="finalText">Valentine accepted. Adventure begins now ✨</p>
+</div>
+
+<script>
+const screen404 = document.getElementById('screen404');
+const valentine = document.getElementById('valentine');
+const refreshBtn = document.getElementById('refreshBtn');
+const yesBtn = document.getElementById('yesBtn');
+const noBtn = document.getElementById('noBtn');
+const finalMessage = document.getElementById('finalMessage');
+const finalTitle = document.getElementById('finalTitle');
+const finalText = document.getElementById('finalText');
+const heartEmoji = document.getElementById('heartEmoji');
+
+const confettiCanvas = document.getElementById('confettiCanvas');
+const confettiCtx = confettiCanvas.getContext('2d');
+confettiCanvas.width = innerWidth;
+confettiCanvas.height = innerHeight;
+
+const heartsCanvas = document.getElementById('heartsCanvas');
+const heartsCtx = heartsCanvas.getContext('2d');
+heartsCanvas.width = innerWidth;
+heartsCanvas.height = innerHeight;
+
+const sparkleCanvas = document.getElementById('sparkleCanvas');
+const sparkleCtx = sparkleCanvas.getContext('2d');
+sparkleCanvas.width = innerWidth;
+sparkleCanvas.height = innerHeight;
+
+let noClicks = 0;
+let confetti = [];
+let hearts = [];
+let sparkles = [];
+let runningConfetti = false;
+
+// ----- Refresh to Valentine screen -----
+refreshBtn.onclick = () => {
+  screen404.classList.add('hidden');
+  setTimeout(() => valentine.classList.remove('hidden'), 300);
+};
+
+// ----- Typewriter function -----
+function typeWriter(element, text, speed = 35, callback) {
+  let i = 0;
+  element.textContent = '';
+  const interval = setInterval(() => {
+    element.textContent += text.charAt(i);
+    // spawn sparkles near text
+    const rect = element.getBoundingClientRect();
+    sparkles.push({
+      x: rect.left + Math.random() * rect.width,
+      y: rect.top + Math.random() * rect.height,
+      size: 2 + Math.random()*2,
+      alpha: 1,
+      decay: 0.02
+    });
+    i++;
+    if (i >= text.length) {
+      clearInterval(interval);
+      if (callback) callback();
+    }
+  }, speed);
+}
+
+// ----- YES Button -----
+yesBtn.onclick = () => {
+  valentine.classList.add('hidden'); 
+  finalMessage.classList.remove('hidden'); 
+
+  const messages = [
+    {
+      title: 'Best choice ever 💖',
+      text: 'You’ve officially unlocked Valentine privileges.\nAffection will begin shortly… ✨'
+    },
+    {
+      title: 'I’m officially claiming you as my Valentine 😎💖',
+      text: 'Expect unlimited smiles, random hugs, and way too many bad jokes.\nAdventure level: unlocked 🚀✨'
+    }
+  ];
+
+  finalTitle.textContent = messages[0].title;
+  typeWriter(finalText, messages[0].text, 35, () => {
+    setTimeout(() => {
+      finalTitle.textContent = messages[1].title;
+      typeWriter(finalText, messages[1].text, 35, () => {
+        startConfetti();
+        startHearts();
+        animateSparkles();
+      });
+    }, 800);
+  });
+};
+
+// ----- NO Button (playful bouncing & shy) -----
+noBtn.onclick = () => {
+  noClicks++;
+  animateNoButton();
+
+  if(noClicks >= 2) heartEmoji.textContent = '😭';
+  if(noClicks >= 3) noBtn.classList.add('show-tip');
+  if(noClicks >= 5){
+    noBtn.textContent='YES (but shy)';
+    noBtn.style.background='#ffb3d9';
+    noBtn.onclick = yesBtn.onclick;
+  }
+};
+noBtn.onmouseover = animateNoButton;
+
+function animateNoButton(){
+  const x = Math.random() * (innerWidth - noBtn.offsetWidth - 20);
+  const y = Math.random() * (innerHeight - noBtn.offsetHeight - 20);
+  noBtn.style.transition = `all ${0.3 + Math.random()*0.2}s cubic-bezier(.68,-0.55,.27,1.55)`;
+  noBtn.style.position = 'fixed';
+  noBtn.style.left = `${x}px`;
+  noBtn.style.top = `${y}px`;
+  noBtn.style.transform = `scale(${1 + Math.random()*0.3}) rotate(${Math.random()*20-10}deg)`;
+}
+
+// ----- Confetti -----
+function startConfetti() {
+  runningConfetti = true;
+  confetti = Array.from({length: 120}, ()=>({
+    x:Math.random()*confettiCanvas.width,
+    y:Math.random()*confettiCanvas.height - confettiCanvas.height,
+    s:Math.random()*10 +8,
+    d:Math.random()*2+1,
+    r:Math.random()*360
+  }));
+  drawConfetti();
+}
+
+function drawConfetti() {
+  if(!runningConfetti) return;
+  confettiCtx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+  confetti.forEach(p=>{
+    confettiCtx.save();
+    confettiCtx.translate(p.x,p.y);
+    confettiCtx.rotate(p.r*Math.PI/180);
+    confettiCtx.fillStyle='#ff6fae';
+    confettiCtx.beginPath();
+    confettiCtx.moveTo(0,0);
+    confettiCtx.bezierCurveTo(-p.s/2,-p.s/2,-p.s,p.s/3,0,p.s);
+    confettiCtx.bezierCurveTo(p.s,p.s/3,p.s/2,-p.s/2,0,0);
+    confettiCtx.fill();
+    confettiCtx.restore();
+    p.y+=p.d*3;
+    if(p.y>confettiCanvas.height) p.y=-20;
+  });
+  requestAnimationFrame(drawConfetti);
+}
+
+// ----- Hearts -----
+function startHearts() {
+  setInterval(() => {
+    hearts.push({
+      x: Math.random()*heartsCanvas.width,
+      y: heartsCanvas.height + 20,
+      size: 20 + Math.random()*15,
+      speed: 1 + Math.random()*2,
+      alpha: 0.8,
+      rotation: Math.random()*360
+    });
+  }, 300);
+  drawHearts();
+}
+
+function drawHearts() {
+  heartsCtx.clearRect(0,0,heartsCanvas.width,heartsCanvas.height);
+  hearts.forEach((h, i)=>{
+    heartsCtx.save();
+    heartsCtx.translate(h.x,h.y);
+    heartsCtx.rotate(h.rotation*Math.PI/180);
+    heartsCtx.globalAlpha = h.alpha;
+    heartsCtx.fillStyle = '#ff6fae';
+    heartsCtx.font = `${h.size}px serif`;
+    heartsCtx.fillText('💖', -h.size/2, h.size/2);
+    heartsCtx.restore();
+
+    h.y -= h.speed;
+    h.rotation += 1;
+    h.alpha -= 0.002;
+    if(h.alpha <= 0) hearts.splice(i,1);
+  });
+  requestAnimationFrame(drawHearts);
+}
+
+// ----- Sparkles -----
+function animateSparkles() {
+  sparkleCtx.clearRect(0,0,sparkleCanvas.width,sparkleCanvas.height);
+  sparkles.forEach((s, i) => {
+    sparkleCtx.globalAlpha = s.alpha;
+    sparkleCtx.fillStyle = '#fff';
+    sparkleCtx.beginPath();
+    sparkleCtx.arc(s.x, s.y, s.size, 0, Math.PI*2);
+    sparkleCtx.fill();
+    s.alpha -= s.decay;
+    s.y -= 0.3;
+    if(s.alpha <= 0) sparkles.splice(i,1);
+  });
+  requestAnimationFrame(animateSparkles);
+}
+
+window.onresize = () => {
+  confettiCanvas.width = innerWidth;
+  confettiCanvas.height = innerHeight;
+  heartsCanvas.width = innerWidth;
+  heartsCanvas.height = innerHeight;
+  sparkleCanvas.width = innerWidth;
+  sparkleCanvas.height = innerHeight;
+};
+</script>
+
+</body>
+</html>
